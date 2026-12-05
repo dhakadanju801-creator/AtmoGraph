@@ -1,3 +1,4 @@
 Source,Relationship,Target
+Germany,LOCATION_ENTITY,Supply Chain
 BMW,ASSOCIATED_WITH,Germany
-BMW,ASSOCIATED_WITH,China
+China,LOCATION_ENTITY,Supply Chain

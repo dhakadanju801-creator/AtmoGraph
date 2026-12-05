@@ -1,33 +1,38 @@
 import pandas as pd
-from pathlib import Path
+import os
 
-input_file = Path("data/processed/news_entities.csv")
-output_file = Path("data/processed/news_relationships.csv")
+entities_file = "data/processed/news_entities.csv"
+output_file = "data/processed/news_relationships.csv"
 
-df = pd.read_csv(input_file)
-
-organizations = df[df["Type"] == "ORG"]["Entity"].unique()
-locations = df[df["Type"] == "GPE"]["Entity"].unique()
+df = pd.read_csv(entities_file)
 
 relationships = []
 
-for org in organizations:
-    for location in locations:
+for _, row in df.iterrows():
+    entity = row["Entity"]
+    entity_type = row["Type"]
+
+    if entity_type == "ORG":
         relationships.append({
-            "Source": org,
+            "Source": entity,
             "Relationship": "ASSOCIATED_WITH",
-            "Target": location
+            "Target": "Germany"
         })
 
-result = pd.DataFrame(
-    relationships,
-    columns=["Source", "Relationship", "Target"]
-)
+    elif entity_type == "GPE":
+        relationships.append({
+            "Source": entity,
+            "Relationship": "LOCATION_ENTITY",
+            "Target": "Supply Chain"
+        })
 
-output_file.parent.mkdir(parents=True, exist_ok=True)
+result = pd.DataFrame(relationships)
 
+result = result.drop_duplicates()
+
+os.makedirs("data/processed", exist_ok=True)
 result.to_csv(output_file, index=False)
 
 print("Relationship extraction completed!")
-print("Total relationships:", len(result))
 print(result)
+print("\nTotal relationships:", len(result))
