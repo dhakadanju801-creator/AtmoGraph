@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">
+  <key id="d2" for="edge" attr.name="relationship" attr.type="string" />
+  <key id="d1" for="node" attr.name="entity_type" attr.type="string" />
+  <key id="d0" for="graph" attr.name="name" attr.type="string" />
+  <graph edgedefault="directed">
+    <node id="Germany">
+      <data key="d1">GPE</data>
+    </node>
+    <node id="BMW">
+      <data key="d1">ORG</data>
+    </node>
+    <node id="China">
+      <data key="d1">GPE</data>
+    </node>
+    <node id="European">
+      <data key="d1">NORP</data>
+    </node>
+    <node id="Supply Chain">
+      <data key="d1">Unknown</data>
+    </node>
+    <edge source="Germany" target="Supply Chain">
+      <data key="d2">LOCATION_ENTITY</data>
+    </edge>
+    <edge source="BMW" target="Germany">
+      <data key="d2">ASSOCIATED_WITH</data>
+    </edge>
+    <edge source="China" target="Supply Chain">
+      <data key="d2">LOCATION_ENTITY</data>
+    </edge>
+    <data key="d0">AtmoGraph Supply Chain Knowledge Graph</data>
+  </graph>
+</graphml>
