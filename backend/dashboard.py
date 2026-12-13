@@ -1,468 +1,325 @@
-import streamlit as st
-import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
-import pickle
-import os
 from pathlib import Path
+import pandas as pd
+import streamlit as st
+import plotly.express as px
 
-# ---------------- PAGE CONFIG ----------------
+# Project paths
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+OUTPUT_DIR = ROOT / "outputs"
 
+# Page configuration
 st.set_page_config(
-    page_title="AtmoGraph | Supply Chain Intelligence",
+    page_title="AtmoGraph Dashboard",
     page_icon="🌐",
     layout="wide"
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-DATA_PATH = BASE_DIR / "data" / "supply_chain_disruption_recovery.csv"
-MODEL_DIR = BASE_DIR / "models"
-OUTPUT_DIR = BASE_DIR / "outputs"
-
-# ---------------- CUSTOM DESIGN ----------------
-
+# Custom CSS
 st.markdown("""
 <style>
-.main {
-    background-color: #f5f7fb;
+.stApp {
+    background-color: #f4f7fb;
 }
-.block-container {
-    padding-top: 2rem;
+h1 {
+    color: #17365D;
 }
-.metric-card {
+div[data-testid="stMetric"] {
     background-color: white;
-    padding: 20px;
+    padding: 15px;
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    border: 1px solid #e5e7eb;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- LOAD DATA ----------------
 
+# Load dataset
 @st.cache_data
 def load_data():
-    if DATA_PATH.exists():
-        return pd.read_csv(DATA_PATH)
-    return pd.DataFrame()
+    file_path = DATA_DIR / "cleaned_supply_chain.csv"
 
-df = load_data()
-
-# ---------------- LOAD MODEL ----------------
-
-@st.cache_resource
-def load_model():
-    if not MODEL_DIR.exists():
-        return None
-
-    files = list(MODEL_DIR.glob("*.pkl"))
-
-    files = [
-        f for f in files
-        if "early" not in f.name.lower()
-    ]
-
-    for file in files:
-        try:
-            with open(file, "rb") as f:
-                return pickle.load(f)
-        except Exception:
-            continue
+    if file_path.exists():
+        return pd.read_csv(file_path)
 
     return None
 
-model = load_model()
 
-# ---------------- SIDEBAR ----------------
+df = load_data()
 
-st.sidebar.title("🌐 AtmoGraph")
 
-st.sidebar.markdown("### Supply Chain Intelligence")
+# Dashboard Header
+st.title("🌐 AtmoGraph")
+st.subheader("Supply Chain Ripple Effect Predictor")
+
+st.markdown("""
+AI-powered platform for analyzing supply chain disruptions,
+predicting recovery time and understanding supply chain risks.
+""")
+
+st.divider()
+
+
+if df is None:
+
+    st.error("Dataset not found!")
+
+    st.info(
+        "Please place cleaned_supply_chain.csv "
+        "inside the data folder."
+    )
+
+    st.stop()
+
+
+# Sidebar
+st.sidebar.title("AtmoGraph Navigation")
 
 page = st.sidebar.radio(
-    "Navigation",
+    "Select Dashboard",
     [
-        "Home",
-        "Dataset Analysis",
+        "Overview",
         "Disruption Analysis",
-        "Recovery Prediction",
+        "Recovery Analysis",
         "Risk Analysis",
-        "Knowledge Graph"
+        "Dataset"
     ]
 )
 
-st.sidebar.markdown("---")
-st.sidebar.info("AI-Powered Supply Chain Ripple Effect Predictor")
 
-# ---------------- HOME ----------------
+# OVERVIEW PAGE
+if page == "Overview":
 
-if page == "Home":
+    st.header("📊 Project Overview")
 
-    st.title("🌐 AtmoGraph")
-    st.subheader("Supply Chain Ripple Effect Predictor")
+    col1, col2, col3, col4 = st.columns(4)
 
-    st.markdown("""
-    AtmoGraph is an AI-powered platform designed to analyze
-    supply chain disruptions, predict recovery time and identify
-    potential risks across connected businesses and industries.
-    """)
+    col1.metric(
+        "Total Records",
+        f"{len(df):,}"
+    )
 
-    if not df.empty:
+    col2.metric(
+        "Industries",
+        df["industry"].nunique()
+    )
 
-        c1, c2, c3, c4 = st.columns(4)
+    col3.metric(
+        "Disruption Types",
+        df["disruption_type"].nunique()
+    )
 
-        with c1:
-            st.metric("Total Records", f"{len(df):,}")
+    col4.metric(
+        "Average Recovery",
+        f"{df['full_recovery_days'].mean():.2f} Days"
+    )
 
-        with c2:
-            st.metric(
-                "Industries",
-                df["industry"].nunique()
-                if "industry" in df else "N/A"
-            )
+    st.divider()
 
-        with c3:
-            st.metric(
-                "Disruption Types",
-                df["disruption_type"].nunique()
-                if "disruption_type" in df else "N/A"
-            )
+    col1, col2 = st.columns(2)
 
-        with c4:
-            st.metric(
-                "Average Recovery Days",
-                round(df["full_recovery_days"].mean(), 2)
-                if "full_recovery_days" in df else "N/A"
-            )
+    with col1:
 
-        st.markdown("---")
+        st.subheader("Disruption Distribution")
 
-        st.subheader("Supply Chain Dataset Overview")
+        fig = px.pie(
+            df,
+            names="disruption_type",
+            title="Types of Supply Chain Disruptions",
+            hole=0.4
+        )
 
-        st.dataframe(df.head(10), use_container_width=True)
-
-        if "industry" in df.columns:
-            industry = df["industry"].value_counts().reset_index()
-            industry.columns = ["Industry", "Count"]
-
-            fig = px.pie(
-                industry,
-                names="Industry",
-                values="Count",
-                title="Industry Distribution",
-                hole=0.4
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-    else:
-        st.error("Dataset not found. Check your data folder.")
-
-# ---------------- DATASET ANALYSIS ----------------
-
-elif page == "Dataset Analysis":
-
-    st.title("📊 Dataset Analysis")
-
-    if not df.empty:
-
-        st.write("Complete Supply Chain Dataset")
-
-        st.dataframe(df, use_container_width=True)
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric("Rows", len(df))
-        c2.metric("Columns", len(df.columns))
-        c3.metric("Missing Values", int(df.isnull().sum().sum()))
-
-        st.subheader("Statistical Summary")
-
-        st.dataframe(
-            df.describe(include="all").T,
+        st.plotly_chart(
+            fig,
             use_container_width=True
         )
 
-        if "full_recovery_days" in df.columns:
+    with col2:
 
-            fig = px.histogram(
-                df,
-                x="full_recovery_days",
-                nbins=40,
-                title="Recovery Time Distribution",
-                color_discrete_sequence=["#636EFA"]
-            )
+        st.subheader("Industry Analysis")
 
-            st.plotly_chart(fig, use_container_width=True)
+        industry = df["industry"].value_counts().reset_index()
 
-    else:
-        st.error("Dataset unavailable.")
+        industry.columns = ["Industry", "Count"]
 
-# ---------------- DISRUPTION ANALYSIS ----------------
+        fig = px.bar(
+            industry.head(10),
+            x="Industry",
+            y="Count",
+            title="Top 10 Industries"
+        )
 
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+
+# DISRUPTION ANALYSIS
 elif page == "Disruption Analysis":
 
-    st.title("⚠️ Disruption Analysis")
+    st.header("⚠️ Disruption Analysis")
 
-    if not df.empty:
+    disruption = df["disruption_type"].value_counts().reset_index()
 
-        if "disruption_type" in df.columns:
+    disruption.columns = ["Disruption", "Count"]
 
-            counts = df["disruption_type"].value_counts().reset_index()
-            counts.columns = ["Disruption Type", "Count"]
-
-            fig = px.bar(
-                counts,
-                x="Disruption Type",
-                y="Count",
-                color="Count",
-                title="Disruption Type Distribution"
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-        if "disruption_severity" in df.columns:
-
-            severity = df["disruption_severity"].value_counts().reset_index()
-            severity.columns = ["Severity", "Count"]
-
-            fig = px.pie(
-                severity,
-                names="Severity",
-                values="Count",
-                title="Disruption Severity Distribution"
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-        if all(c in df.columns for c in
-               ["industry", "full_recovery_days"]):
-
-            fig = px.box(
-                df,
-                x="industry",
-                y="full_recovery_days",
-                title="Recovery Time by Industry"
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-    else:
-        st.error("Dataset unavailable.")
-
-# ---------------- RECOVERY PREDICTION ----------------
-
-elif page == "Recovery Prediction":
-
-    st.title("🤖 AI Recovery Time Prediction")
-
-    st.write(
-        "Predict the expected supply chain recovery time "
-        "using the trained Machine Learning model."
+    fig = px.bar(
+        disruption,
+        x="Disruption",
+        y="Count",
+        color="Count",
+        title="Supply Chain Disruption Analysis"
     )
 
-    if model is None:
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 
-        st.warning(
-            "Trained recovery model not found in the models folder. "
-            "Please check your model files."
+    if "production_impact_pct" in df.columns:
+
+        fig = px.histogram(
+            df,
+            x="production_impact_pct",
+            title="Production Impact Distribution"
         )
 
-    elif not df.empty:
-
-        st.subheader("Enter Disruption Details")
-
-        input_columns = [
-            "disruption_type",
-            "industry",
-            "supplier_tier",
-            "supplier_region",
-            "supplier_size",
-            "has_backup_supplier",
-            "disruption_severity",
-            "production_impact_pct",
-            "revenue_loss_usd",
-            "response_type",
-            "response_time_days",
-            "partial_recovery_days"
-        ]
-
-        row = {}
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-
-            for column in input_columns[:6]:
-
-                if column not in df.columns:
-                    continue
-
-                if df[column].dtype == "object":
-
-                    options = df[column].dropna().unique().tolist()
-
-                    row[column] = st.selectbox(
-                        column.replace("_", " ").title(),
-                        options
-                    )
-
-                else:
-
-                    row[column] = st.number_input(
-                        column.replace("_", " ").title(),
-                        value=float(df[column].median())
-                    )
-
-        with col2:
-
-            for column in input_columns[6:]:
-
-                if column not in df.columns:
-                    continue
-
-                if df[column].dtype == "object":
-
-                    options = df[column].dropna().unique().tolist()
-
-                    row[column] = st.selectbox(
-                        column.replace("_", " ").title(),
-                        options
-                    )
-
-                else:
-
-                    row[column] = st.number_input(
-                        column.replace("_", " ").title(),
-                        value=float(df[column].median())
-                    )
-
-        if st.button("Predict Recovery Time", type="primary"):
-
-            try:
-
-                features = getattr(model, "feature_names_in_", input_columns)
-
-                input_df = pd.DataFrame([
-                    {
-                        feature: row.get(
-                            feature,
-                            df[feature].mode()[0]
-                            if feature in df.columns and
-                            df[feature].dtype == "object"
-                            else df[feature].median()
-                            if feature in df.columns
-                            else 0
-                        )
-                        for feature in features
-                    }
-                ])
-
-                prediction = model.predict(input_df)[0]
-
-                st.success("Prediction Completed!")
-
-                st.metric(
-                    "Predicted Recovery Time",
-                    f"{prediction:.2f} Days"
-                )
-
-            except Exception as e:
-
-                st.error(f"Prediction Error: {e}")
-
-    else:
-        st.error("Dataset unavailable.")
-
-# ---------------- RISK ANALYSIS ----------------
-
-elif page == "Risk Analysis":
-
-    st.title("🚨 Supply Chain Risk Analysis")
-
-    if not df.empty:
-
-        if "disruption_severity" in df.columns:
-
-            severity = df["disruption_severity"].value_counts()
-
-            st.subheader("Disruption Severity")
-
-            st.bar_chart(severity)
-
-        if "production_impact_pct" in df.columns:
-
-            st.subheader("Production Impact")
-
-            fig = px.histogram(
-                df,
-                x="production_impact_pct",
-                title="Production Impact Distribution"
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-        if all(c in df.columns for c in
-               ["disruption_severity", "revenue_loss_usd"]):
-
-            st.subheader("Revenue Loss by Severity")
-
-            fig = px.box(
-                df,
-                x="disruption_severity",
-                y="revenue_loss_usd",
-                title="Revenue Loss Analysis"
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-
-    else:
-        st.error("Dataset unavailable.")
-
-# ---------------- KNOWLEDGE GRAPH ----------------
-
-elif page == "Knowledge Graph":
-
-    st.title("🕸️ Supply Chain Knowledge Graph")
-
-    st.write(
-        "Explore relationships between businesses, "
-        "locations and supply chain entities."
-    )
-
-    graph_image = OUTPUT_DIR / "atmograph_knowledge_graph.png"
-
-    if graph_image.exists():
-
-        st.image(
-            str(graph_image),
-            caption="AtmoGraph Knowledge Graph",
+        st.plotly_chart(
+            fig,
             use_container_width=True
         )
 
+
+# RECOVERY ANALYSIS
+elif page == "Recovery Analysis":
+
+    st.header("🔄 Recovery Time Analysis")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Average Recovery",
+        f"{df['full_recovery_days'].mean():.2f} Days"
+    )
+
+    col2.metric(
+        "Minimum Recovery",
+        f"{df['full_recovery_days'].min():.0f} Days"
+    )
+
+    col3.metric(
+        "Maximum Recovery",
+        f"{df['full_recovery_days'].max():.0f} Days"
+    )
+
+    fig = px.histogram(
+        df,
+        x="full_recovery_days",
+        nbins=30,
+        title="Recovery Time Distribution"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    recovery = df.groupby(
+        "disruption_type"
+    )["full_recovery_days"].mean().reset_index()
+
+    fig = px.bar(
+        recovery,
+        x="disruption_type",
+        y="full_recovery_days",
+        color="full_recovery_days",
+        title="Average Recovery by Disruption Type"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+
+# RISK ANALYSIS
+elif page == "Risk Analysis":
+
+    st.header("🚨 Supply Chain Risk Analysis")
+
+    risk_file = OUTPUT_DIR / "risk_analysis_output.csv"
+
+    if risk_file.exists():
+
+        risk_df = pd.read_csv(risk_file)
+
+        st.success("Risk analysis data loaded successfully!")
+
+        st.dataframe(
+            risk_df.head(100),
+            use_container_width=True
+        )
+
+        risk_column = next(
+            (
+                col for col in risk_df.columns
+                if "risk" in col.lower() or "level" in col.lower()
+            ),
+            None
+        )
+
+        if risk_column:
+
+            fig = px.pie(
+                risk_df,
+                names=risk_column,
+                title="Risk Level Distribution"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
     else:
 
-        st.warning("Knowledge graph image not found.")
+        st.warning(
+            "Risk analysis output file not found in outputs folder."
+        )
 
-    relationships = BASE_DIR / "data" / "processed" / "news_relationships.csv"
 
-    if relationships.exists():
+# DATASET PAGE
+elif page == "Dataset":
 
-        st.subheader("Extracted Entity Relationships")
+    st.header("📁 Supply Chain Dataset")
 
-        graph_df = pd.read_csv(relationships)
+    st.write("Dataset Shape:", df.shape)
 
-        st.dataframe(graph_df, use_container_width=True)
+    st.subheader("Dataset Preview")
 
-    else:
+    st.dataframe(
+        df.head(100),
+        use_container_width=True
+    )
 
-        st.info("Relationship data is not available.")
+    st.subheader("Dataset Statistics")
 
-# ---------------- FOOTER ----------------
+    st.dataframe(
+        df.describe(),
+        use_container_width=True
+    )
 
-st.sidebar.markdown("---")
-st.sidebar.caption("AtmoGraph | AI & ML Project | 2026")
 
-st.markdown("---")
-st.caption("Developed as an AI-powered Supply Chain Intelligence System.")
+# Footer
+st.divider()
+
+st.markdown(
+    """
+    <center>
+    <h4>AtmoGraph | Supply Chain Intelligence</h4>
+    <p>AI & Machine Learning Project</p>
+    </center>
+    """,
+    unsafe_allow_html=True
+)
